@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>お買い物判定ツール</title>
+<style>
+  :root {
+    --bg-color: #f5f3ec;
+    --card-bg: #ffffff;
+    --text-main: #1e293b;
+    --text-sub: #64748b;
+    --border-color: #e2e8f0;
+    --primary: #345ac4;
+    --primary-hover: #2746a0;
+    
+    --buy-color: #10b981;
+    --buy-bg: #ecfdf5;
+    --wait-color: #f59e0b;
+    --wait-bg: #fffbebfb;
+    --skip-color: #ef4444;
+    --skip-bg: #fef2f2;
+
+    --chat-bot: #f1f5f9;
+    --chat-user: #e0f2fe;
+    
+    --radius: 18px;
+    --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-color: #0f172a;
+      --card-bg: #1e293b;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --border-color: #334155;
+      --primary: #3b82f6;
+      --primary-hover: #60a5fa;
+
+      --buy-color: #34d399;
+      --buy-bg: #064e3b;
+      --wait-color: #fbbf24;
+      --wait-bg: #451a03;
+      --skip-color: #f87171;
+      --skip-bg: #450a0a;
+
+      --chat-bot: #334155;
+      --chat-user: #0369a1;
+    }
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: var(--bg-color);
+    color: var(--text-main);
+    line-height: 1.6;
+    padding: 32px 12px 48px;
+  }
+
+  .container {
+    max-width: 720px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  header {
+    text-align: center;
+    padding: 18px 0 8px;
+  }
+  header h1 {
+    font-size: clamp(1.6rem, 5vw, 2.1rem);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+  }
+  header p {
+    font-size: 0.9rem;
+    color: var(--text-sub);
+  }
+
+  .card {
+    background-color: var(--card-bg);
+    border-radius: var(--radius);
+    padding: 24px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border-color);
+  }
+
+  .card-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* Chat UI */
+  .chat-box {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 300px;
+    overflow-y: auto;
+    padding-right: 4px;
+    margin-bottom: 12px;
+  }
+  .chat-msg {
+    max-width: 85%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 0.9rem;
+  }
+  .chat-msg.bot {
+    background-color: var(--chat-bot);
+    align-self: flex-start;
+    border-bottom-left-radius: 2px;
+  }
+  .chat-msg.user {
+    background-color: var(--chat-user);
+    align-self: flex-end;
+    border-bottom-right-radius: 2px;
+  }
+  .chat-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .btn-option {
+    background: transparent;
+    border: 1px solid var(--primary);
+    color: var(--primary);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-option:hover {
+    background: var(--primary);
+    color: #fff;
+  }
+  .diag-status {
+    font-size: 0.8rem;
+    background-color: var(--chat-bot);
+    padding: 8px 12px;
+    border-radius: 6px;
+    color: var(--text-sub);
+    margin-top: 8px;
+  }
+
+  /* Form UI */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 520px) {
+    .form-grid { grid-template-columns: 1fr; }
+  }
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .form-group.full {
+    grid-column: 1 / -1;
+  }
+  label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-sub);
+  }
+  input, select {
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background: var(--card-bg);
+    color: var(--text-main);
+    font-size: 0.95rem;
+  }
+  input:focus, select:focus {
+    outline: none;
+    border-color: var(--primary);
+  }
+  .slider-container {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .slider-container input {
+    flex: 1;
+  }
+  .slider-val {
+    font-weight: bold;
+    width: 30px;
+    text-align: right;
+  }
+
+  .btn-submit {
+    grid-column: 1 / -1;
+    background-color: var(--primary);
+    color: #white;
+    color: white;
+    border: none;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+    margin-top: 8px;
+  }
+  .btn-submit:hover {
+    background-color: var(--primary-hover);
+  }
+
+  /* Result Section */
+  .result-card {
+    display: none;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .result-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px;
+    border-radius: 8px;
+  }
+  .result-header.buy { background-color: var(--buy-bg); color: var(--buy-color); }
+  .result-header.wait { background-color: var(--wait-bg); color: var(--wait-color); }
+  .result-header.skip { background-color: var(--skip-bg); color: var(--skip-color); }
+
+  .result-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 150px;
+    min-height: 86px;
+    padding: 8px 14px;
+    border: 5px double currentColor;
+    border-radius: 12px;
+    font-size: clamp(1.8rem, 6vw, 2.4rem);
+    font-weight: 900;
+    letter-spacing: 0.05em;
+    line-height: 1.2;
+    transform: rotate(-5deg);
+  }
+  .result-badge.stamping { animation: stamp 0.55s cubic-bezier(.2,.8,.25,1) both; }
+  @keyframes stamp {
+    0% { opacity: 0; transform: scale(1.8) rotate(10deg); }
+    65% { opacity: 1; transform: scale(0.94) rotate(-7deg); }
+    100% { opacity: 1; transform: scale(1) rotate(-5deg); }
+  }
+  .conversion-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  .conversion-item {
+    background: var(--bg-color);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .conversion-item span { display: block; color: var(--text-sub); font-size: 0.75rem; }
+  .conversion-item strong { font-size: 1.1rem; overflow-wrap: anywhere; }
+  .conversion-note { color: var(--text-sub); font-size: 0.75rem; margin-top: -8px; }
+  @media (max-width: 480px) {
+    .conversion-grid { grid-template-columns: 1fr; }
+    .result-badge { min-width: 130px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .result-badge.stamping { animation: none; }
+    .chart-val { transition: none !important; }
+  }
+
+  .chart-box {
+    position: relative;
+    width: 90px;
+    height: 90px;
+  }
+  .chart-box svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+  .chart-box circle {
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+  }
+  .chart-bg { stroke: var(--border-color); }
+  .chart-val { stroke: currentColor; transition: stroke-dashoffset 0.8s ease; }
+  .chart-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .breakdown-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  @media (max-width: 480px) {
+    .breakdown-grid { grid-template-columns: 1fr; }
+  }
+  .breakdown-item {
+    background: var(--bg-color);
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+  }
+  .breakdown-item-header {
+    display: flex;
+    justify-content: space-between;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .breakdown-desc {
+    color: var(--text-sub);
+    font-size: 0.75rem;
+  }
+
+  .reason-box {
+    background-color: var(--bg-color);
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    border-left: 4px solid var(--primary);
+  }
+
+  /* Gemini AI Section */
+  .ai-section {
+    border-top: 1px dashed var(--border-color);
+    padding-top: 16px;
+    margin-top: 8px;
+  }
+  .ai-key-input {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .ai-key-input input {
+    font-size: 0.8rem;
+    padding: 6px 10px;
+  }
+  .ai-key-input button {
+    padding: 6px 12px;
+    font-size: 0.8rem;
+    background: var(--border-color);
+    color: var(--text-main);
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .ai-response {
+    font-size: 0.88rem;
+    line-height: 1.5;
+    background: var(--bg-color);
+    padding: 12px;
+    border-radius: 8px;
+    min-height: 50px;
+  }
+
+  /* Wait List Section */
+  .wait-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .wait-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: var(--bg-color);
+    border-radius: 8px;
+    font-size: 0.85rem;
+  }
+  .wait-item-info strong { display: block; font-size: 0.95rem; }
+  .wait-item-info span { color: var(--text-sub); font-size: 0.75rem; }
+  .timer-badge {
+    background: var(--wait-bg);
+    color: var(--wait-color);
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-weight: 600;
+    font-size: 0.8rem;
+  }
+  .btn-delete {
+    background: none;
+    border: none;
+    color: var(--skip-color);
+    cursor: pointer;
+    font-size: 1.1rem;
+    margin-left: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>お買い物判定ツール</h1>
+    <p>後悔しない買い物を。AIとアルゴリズムで冷静に判定します。</p>
+  </header>
+
+  <!-- CARD 1: 買い物スタイル診断 -->
+  <div class="card">
+    <div class="card-title">
+      買い物スタイル診断
+      <button class="btn-option" style="font-size:0.75rem" onclick="resetDiag()">やり直す</button>
+    </div>
+    <div class="chat-box" id="chatBox"></div>
+    <div class="chat-options" id="chatOptions"></div>
+    <div class="diag-status" id="diagStatus">診断未完了：デフォルト重み（予算30%/効率30%/必要20%/欲しさ20%）で計算します</div>
+  </div>
+
+  <!-- CARD 2: 入力フォーム -->
+  <div class="card">
+    <div class="card-title">商品・予算情報の入力</div>
+    <form id="calcForm" onsubmit="event.preventDefault(); calculate();">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label for="itemName">欲しい商品名</label>
+          <input type="text" id="itemName" placeholder="例: ワイヤレスヘッドホン" required>
+        </div>
+        <div class="form-group">
+          <label for="price">価格（円）</label>
+          <input type="number" id="price" min="1" placeholder="例: 15000" required>
+        </div>
+        <div class="form-group">
+          <label for="budget">月の自由予算（円）</label>
+          <input type="number" id="budget" min="1" placeholder="例: 50000" required>
+        </div>
+        <div class="form-group">
+          <label for="freq">月あたり想定使用回数</label>
+          <input type="number" id="freq" min="1" placeholder="例: 20" required>
+        </div>
+        <div class="form-group">
+          <label for="duration">使用予定期間（月）</label>
+          <input type="number" id="duration" min="1" placeholder="例: 24" required>
+        </div>
+        <div class="form-group full">
+          <label for="substitute">所有済み代替品の状態</label>
+          <select id="substitute">
+            <option value="none">なし（持っていない / 100pt）</option>
+            <option value="partial">一部代替できるものがある（50pt）</option>
+            <option value="full">十分代替できるものがある（10pt）</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label for="desire">欲しさの程度 (1〜10)</label>
+          <div class="slider-container">
+            <input type="range" id="desire" min="1" max="10" value="7" oninput="document.getElementById('desireVal').innerText = this.value">
+            <span class="slider-val" id="desireVal">7</span>
+          </div>
+        </div>
+        <div class="form-group full">
+          <label for="urgency">セール・割引の期限</label>
+          <select id="urgency">
+            <option value="none">期限なし / 通常価格</option>
+            <option value="72h">72時間以内</option>
+            <option value="24h">24時間以内</option>
+            <option value="6h">6時間以内</option>
+          </select>
+        </div>
+        <button type="submit" class="btn-submit">購入可否を判定する</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- CARD 3: 判定結果 -->
+  <div class="card result-card" id="resultCard">
+    <div class="card-title">判定結果</div>
+    
+    <div class="result-header" id="resultHeader">
+      <div>
+        <div style="font-size: 0.85rem; opacity: 0.9;">判定結果</div>
+        <div class="result-badge" id="resultBadge">買う</div>
+      </div>
+      <div class="chart-box">
+        <svg viewBox="0 0 100 100">
+          <circle class="chart-bg" cx="50" cy="50" r="40" />
+          <circle class="chart-val" id="chartCircle" cx="50" cy="50" r="40" stroke-dasharray="251.32" stroke-dashoffset="251.32" />
+        </svg>
+        <div class="chart-text" id="scoreText">0</div>
+      </div>
+    </div>
+
+    <div class="card-title" style="font-size:0.95rem; margin-bottom: 0;">金額をちょっと換算</div>
+    <div class="conversion-grid">
+      <div class="conversion-item"><span>使うたびに</span><strong id="costPerUseDisplay"></strong></div>
+      <div class="conversion-item"><span>1日あたり</span><strong id="costPerDayDisplay"></strong></div>
+      <div class="conversion-item"><span>昼食にたとえると</span><strong id="lunchDisplay"></strong></div>
+    </div>
+    <div class="conversion-note">1か月を30日、昼食1食を900円として計算</div>
+
+    <div class="card-title" style="font-size:0.95rem; margin-bottom: 4px;">スコア内訳</div>
+    <div class="breakdown-grid">
+      <div class="breakdown-item">
+        <div class="breakdown-item-header">
+          <span>予算影響 (A)</span>
+          <span id="scoreA">0pt</span>
+        </div>
+        <div class="breakdown-desc" id="descA"></div>
+      </div>
+      <div class="breakdown-item">
+        <div class="breakdown-item-header">
+          <span>使用効率 (U)</span>
+          <span id="scoreU">0pt</span>
+        </div>
+        <div class="breakdown-desc" id="descU"></div>
+      </div>
+      <div class="breakdown-item">
+        <div class="breakdown-item-header">
+          <span>必要性 (Ns)</span>
+          <span id="scoreNs">0pt</span>
+        </div>
+        <div class="breakdown-desc" id="descNs"></div>
+      </div>
+      <div class="breakdown-item">
+        <div class="breakdown-item-header">
+          <span>欲しさ (D)</span>
+          <span id="scoreD">0pt</span>
+        </div>
+        <div class="breakdown-desc" id="descD"></div>
+      </div>
+    </div>
+
+    <div class="reason-box" id="reasonBox"></div>
+
+    <!-- AI Advice Section -->
+    <div class="ai-section">
+      <div class="card-title" style="font-size:0.95rem;">Gemini AI アドバイス</div>
+      <div class="ai-key-input">
+        <input type="password" id="apiKeyInput" placeholder="Gemini API Key を入力 (localStorageにのみ保存)">
+        <button onclick="saveApiKey()">保存</button>
+      </div>
+      <div class="ai-response" id="aiResponse">APIキーを設定すると、判定に対するAIの個別アドバイスが表示されます。</div>
+    </div>
+  </div>
+
+  <!-- CARD 4: 48時間 再評価待ちリスト -->
+  <div class="card">
+    <div class="card-title">
+      48時間 冷却・再評価リスト
+      <span style="font-size:0.75rem; font-weight:normal; color:var(--text-sub);">「待つ」判定の品目</span>
+    </div>
+    <div class="wait-list" id="waitList">
+      <div style="font-size:0.85rem; color:var(--text-sub);">保留中のアイテムはありません。</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// --- Global State ---
+let diagWeights = { wA: 0.30, wU: 0.30, wNs: 0.20, wD: 0.20 };
+let diagUrgencyFactors = { none: 1.0, '72h': 0.9, '24h': 0.75, '6h': 0.6 };
+let diagAnswers = {};
+let diagStep = 0;
+
+const diagQuestions = [
+  {
+    q: "つい買ってしまうことが多いカテゴリは？",
+    options: [
+      { text: "ガジェット・家電", key: "gadget" },
+      { text: "服・ファッション", key: "fashion" },
+      { text: "趣味・エンタメ", key: "hobby" },
+      { text: "日用品・その他", key: "other" }
+    ]
+  },
+  {
+    q: "「タイムセール」や「限定」で後悔した経験の頻度は？",
+    options: [
+      { text: "よく後悔する", key: "high" },
+      { text: "たまにある", key: "mid" },
+      { text: "ほとんどない", key: "low" }
+    ]
+  },
+  {
+    q: "衝動買いしてしまう金額の上限感覚は？",
+    options: [
+      { text: "3,000円未満", key: "small" },
+      { text: "10,000円未満", key: "medium" },
+      { text: "30,000円以上でも", key: "large" }
+    ]
+  }
+];
+
+// --- Chat Diagnostics UI ---
+function initDiag() {
+  diagStep = 0;
+  diagAnswers = {};
+  diagWeights = { wA: 0.30, wU: 0.30, wNs: 0.20, wD: 0.20 };
+  diagUrgencyFactors = { none: 1.0, '72h': 0.9, '24h': 0.75, '6h': 0.6 };
+  document.getElementById('chatBox').innerHTML = '';
+  document.getElementById('diagStatus').innerText = '診断未完了：デフォルト重み（予算30%/効率30%/必要20%/欲しさ20%）で計算します';
+  addBotMsg("こんにちは！3つの質問に答えると、あなたの性格に合わせた判定ルールに微調整します。");
+  showNextDiagQuestion();
+}
+
+function resetDiag() {
+  initDiag();
+}
+
+function addBotMsg(text) {
+  const box = document.getElementById('chatBox');
+  const msg = document.createElement('div');
+  msg.className = 'chat-msg bot';
+  msg.innerText = text;
+  box.appendChild(msg);
+  box.scrollTop = box.scrollHeight;
+}
+
+function addUserMsg(text) {
+  const box = document.getElementById('chatBox');
+  const msg = document.createElement('div');
+  msg.className = 'chat-msg user';
+  msg.innerText = text;
+  box.appendChild(msg);
+  box.scrollTop = box.scrollHeight;
+}
+
+function showNextDiagQuestion() {
+  const optionsDiv = document.getElementById('chatOptions');
+  optionsDiv.innerHTML = '';
+  if (diagStep < diagQuestions.length) {
+    const q = diagQuestions[diagStep];
+    addBotMsg(q.q);
+    q.options.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.className = 'btn-option';
+      btn.innerText = opt.text;
+      btn.onclick = () => answerDiag(opt);
+      optionsDiv.appendChild(btn);
+    });
+  } else {
+    finishDiag();
+  }
+}
+
+function answerDiag(opt) {
+  addUserMsg(opt.text);
+  diagAnswers[diagStep] = opt.key;
+  diagStep++;
+  showNextDiagQuestion();
+}
+
+function finishDiag() {
+  document.getElementById('chatOptions').innerHTML = '';
+  
+  // Apply tuning logic
+  // Q2: 後悔頻度
+  if (diagAnswers[1] === 'high') {
+    // 期限に弱い人：セール強迫観念を強く抑える
+    diagUrgencyFactors = { none: 1.0, '72h': 0.75, '24h': 0.5, '6h': 0.3 };
+    diagWeights.wD = 0.15;
+    diagWeights.wU = 0.35;
+  } else if (diagAnswers[1] === 'mid') {
+    diagUrgencyFactors = { none: 1.0, '72h': 0.85, '24h': 0.65, '6h': 0.45 };
+  }
+
+  // Q3: 金額感
+  if (diagAnswers[2] === 'small') {
+    diagWeights.wA += 0.05;
+    diagWeights.wD -= 0.05;
+  } else if (diagAnswers[2] === 'large') {
+    diagWeights.wU += 0.05;
+    diagWeights.wA -= 0.05;
+  }
+
+  // Q1: カテゴリ
+  if (diagAnswers[0] === 'gadget') {
+    // ガジェット系：使用効率（コスパ）を重視
+    diagWeights.wU = Math.min(0.40, diagWeights.wU + 0.05);
+  }
+
+  // normalize weights
+  let totalW = diagWeights.wA + diagWeights.wU + diagWeights.wNs + diagWeights.wD;
+  diagWeights.wA = +(diagWeights.wA / totalW).toFixed(2);
+  diagWeights.wU = +(diagWeights.wU / totalW).toFixed(2);
+  diagWeights.wNs = +(diagWeights.wNs / totalW).toFixed(2);
+  diagWeights.wD = +(1 - (diagWeights.wA + diagWeights.wU + diagWeights.wNs)).toFixed(2); // exact sum 1.0
+
+  addBotMsg("診断完了！あなたの傾向に合わせて計算パラメーターを調整しました。");
+  document.getElementById('diagStatus').innerText = 
+    `診断完了：重み（予算${(diagWeights.wA*100).toFixed(0)}%/効率${(diagWeights.wU*100).toFixed(0)}%/必要${(diagWeights.wNs*100).toFixed(0)}%/欲しさ${(diagWeights.wD*100).toFixed(0)}%）、セール期限補正をパーソナライズ済み`;
+}
+
+// --- Calculation Model ---
+function calculate() {
+  const name = document.getElementById('itemName').value.trim();
+  const price = parseFloat(document.getElementById('price').value);
+  const budget = parseFloat(document.getElementById('budget').value);
+  const freq = parseFloat(document.getElementById('freq').value);
+  const duration = parseFloat(document.getElementById('duration').value);
+  const substitute = document.getElementById('substitute').value;
+  const desire = parseFloat(document.getElementById('desire').value);
+  const urgency = document.getElementById('urgency').value;
+
+  if (!name || isNaN(price) || isNaN(budget) || isNaN(freq) || isNaN(duration)) return;
+
+  // 1. 予算影響 A
+  let A = 100 * (1 - price / budget);
+  A = Math.max(0, Math.min(100, A));
+
+  // 2. 使用効率 U
+  let totalUses = freq * duration;
+  let costPerUse = totalUses > 0 ? price / totalUses : price;
+  let U = 0;
+  if (costPerUse <= 100) {
+    U = 100;
+  } else if (costPerUse >= 5000) {
+    U = 0;
+  } else {
+    // logarithmic interpolation between 100 and 5000
+    U = 100 * (1 - (Math.log(costPerUse) - Math.log(100)) / (Math.log(5000) - Math.log(100)));
+  }
+  U = Math.max(0, Math.min(100, U));
+
+  // 3. 必要性 Ns
+  let Ns = 100;
+  if (substitute === 'partial') Ns = 50;
+  if (substitute === 'full') Ns = 10;
+
+  // 4. 欲しさ D
+  let uFactor = diagUrgencyFactors[urgency] !== undefined ? diagUrgencyFactors[urgency] : 1.0;
+  let D = (desire * 10) * uFactor;
+  D = Math.max(0, Math.min(100, D));
+
+  // 5. 総合スコア S
+  let S = (diagWeights.wA * A) + (diagWeights.wU * U) + (diagWeights.wNs * Ns) + (diagWeights.wD * D);
+  S = Math.round(S);
+
+  // 予算超えオーバーライド
+  const isOverBudget = price > budget;
+
+  // 判定決定
+  let resultType = 'buy'; // buy, wait, skip
+  let resultText = '買う';
+  if (isOverBudget) {
+    resultType = 'skip';
+    resultText = '買わない';
+  } else if (S >= 65) {
+    resultType = 'buy';
+    resultText = '買う';
+  } else if (S >= 45) {
+    resultType = 'wait';
+    resultText = '待つ';
+  } else {
+    resultType = 'skip';
+    resultText = '買わない';
+  }
+
+  // Display Result
+  const resultCard = document.getElementById('resultCard');
+  resultCard.style.display = 'flex';
+
+  const resultHeader = document.getElementById('resultHeader');
+  resultHeader.className = `result-header ${resultType}`;
+
+  const badge = document.getElementById('resultBadge');
+  badge.innerText = resultText;
+  badge.classList.remove('stamping');
+  void badge.offsetWidth;
+  badge.classList.add('stamping');
+  const formatAmount = value => value.toLocaleString('ja-JP', { maximumFractionDigits: 2 });
+  document.getElementById('costPerUseDisplay').innerText = `約${formatAmount(costPerUse)}円`;
+  document.getElementById('costPerDayDisplay').innerText = `約${formatAmount(price / (duration * 30))}円`;
+  document.getElementById('lunchDisplay').innerText = `約${formatAmount(price / 900)}食分`;
+  document.getElementById('scoreText').innerText = S;
+
+  // Donut SVG
+  const circle = document.getElementById('chartCircle');
+  const circumference = 2 * Math.PI * 40; // ~251.32
+  const offset = circumference - (S / 100) * circumference;
+  circle.style.transition = 'none';
+  circle.style.strokeDashoffset = circumference;
+  void circle.getBoundingClientRect();
+  circle.style.transition = '';
+  circle.style.strokeDashoffset = offset;
+
+  // Breakdown Render
+  document.getElementById('scoreA').innerText = `${Math.round(A)}pt`;
+  document.getElementById('descA').innerText = `価格: ¥${price.toLocaleString()} / 月予算: ¥${budget.toLocaleString()}`;
+
+  document.getElementById('scoreU').innerText = `${Math.round(U)}pt`;
+  document.getElementById('descU').innerText = `1回あたりコスト: 約¥${Math.round(costPerUse).toLocaleString()}`;
+
+  document.getElementById('scoreNs').innerText = `${Ns}pt`;
+  document.getElementById('descNs').innerText = `代替品: ${substitute==='none'?'なし':substitute==='partial'?'一部あり':'十分あり'}`;
+
+  document.getElementById('scoreD').innerText = `${Math.round(D)}pt`;
+  document.getElementById('descD').innerText = `自己申告 ${desire}/10 × 期限圧力係数 ${uFactor}`;
+
+  // Reason Render
+  const reasonBox = document.getElementById('reasonBox');
+  let reasonText = "";
+  if (isOverBudget) {
+    reasonText = `価格（¥${price.toLocaleString()}）が月間自由予算（¥${budget.toLocaleString()}）を超過しています。スコアに関わらず、資金計画の観点から「買わない」ことを推奨します。`;
+  } else if (resultType === 'buy') {
+    reasonText = `総合スコアは${S}点です。予算とのバランス、使用効率（1回あたり約¥${Math.round(costPerUse)}）、必要性の観点から非常に満足度の高い買い物になると判断できます。`;
+  } else if (resultType === 'wait') {
+    reasonText = `総合スコアは${S}点です。悪くはありませんが、決め手に欠けるか期限の焦りがある可能性があります。48時間の冷却期間を置いて再検討することをお勧めします。`;
+  } else {
+    reasonText = `総合スコアは${S}点です。使用コストが高めであるか、代替品で十分賄える可能性があります。衝動買いを避け、本当に必要か再検討することをお勧めします。`;
+  }
+  reasonBox.innerText = reasonText;
+
+  // 「待つ」場合リスト保存
+  if (resultType === 'wait') {
+    saveToWaitList({
+      id: Date.now(),
+      name: name,
+      price: price,
+      score: S,
+      createdAt: Date.now()
+    });
+  }
+
+  // Gemini AI Request
+  triggerGeminiAdvice(name, price, budget, S, Math.round(costPerUse), resultText, reasonText);
+
+  // Scroll to result
+  resultCard.scrollIntoView({ behavior: 'smooth' });
+}
+
+// --- Wait List Storage & UI ---
+function getWaitList() {
+  try {
+    return JSON.parse(localStorage.getItem('shopping_wait_list') || '[]');
+  } catch(e) {
+    return [];
+  }
+}
+
+function saveToWaitList(item) {
+  const list = getWaitList();
+  // 重複チェック（同名かつ24時間以内の重複登録を防ぐ）
+  const exists = list.some(i => i.name === item.name && (Date.now() - i.createdAt < 86400000));
+  if (!exists) {
+    list.unshift(item);
+    localStorage.setItem('shopping_wait_list', JSON.stringify(list));
+    renderWaitList();
+  }
+}
+
+function deleteWaitItem(id) {
+  let list = getWaitList();
+  list = list.filter(item => item.id !== id);
+  localStorage.setItem('shopping_wait_list', JSON.stringify(list));
+  renderWaitList();
+}
+
+function renderWaitList() {
+  const container = document.getElementById('waitList');
+  const list = getWaitList();
+  if (list.length === 0) {
+    container.innerHTML = `<div style="font-size:0.85rem; color:var(--text-sub);">保留中のアイテムはありません。</div>`;
+    return;
+  }
+
+  const now = Date.now();
+  const duration48h = 48 * 60 * 60 * 1000;
+
+  container.innerHTML = list.map(item => {
+    const elapsed = now - item.createdAt;
+    const remaining = duration48h - elapsed;
+    let timerStr = "";
+
+    if (remaining <= 0) {
+      timerStr = `<span class="timer-badge" style="background:var(--buy-bg); color:var(--buy-color);">再評価時期です！</span>`;
+    } else {
+      const hours = Math.floor(remaining / (1000 * 60 * 60));
+      const mins = Math.floor((remaining % (1000 * 60 * 60)) / (1000 * 60));
+      timerStr = `<span class="timer-badge">あと${hours}時間${mins}分</span>`;
+    }
+
+    return `
+      <div class="wait-item">
+        <div class="wait-item-info">
+          <strong>${escapeHtml(item.name)} (¥${item.price.toLocaleString()})</strong>
+          <span>判定時スコア: ${item.score}点</span>
+        </div>
+        <div style="display:flex; align-items:center;">
+          ${timerStr}
+          <button class="btn-delete" onclick="deleteWaitItem(${item.id})" title="削除">&times;</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function escapeHtml(str) {
+  return str.replace(/[&<>"']/g, function(m) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
+  });
+}
+
+// --- Gemini API Feature ---
+function loadApiKey() {
+  const key = localStorage.getItem('gemini_api_key') || '';
+  if (key) {
+    document.getElementById('apiKeyInput').value = key;
+  }
+}
+
+function saveApiKey() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  localStorage.setItem('gemini_api_key', key);
+  alert(key ? 'APIキーを保存しました。' : 'APIキーをクリアしました。');
+}
+
+async function triggerGeminiAdvice(name, price, budget, score, costPerUse, resultText, baseReason) {
+  const apiKey = localStorage.getItem('gemini_api_key') || document.getElementById('apiKeyInput').value.trim();
+  const aiBox = document.getElementById('aiResponse');
+
+  if (!apiKey) {
+    aiBox.innerHTML = `<em>(APIキー未設定)</em> ${baseReason}`;
+    return;
+  }
+
+  aiBox.innerText = "AIアドバイスを生成中...";
+
+  const prompt = `あなたは厳しくも親身なファイナンシャルアドバイザーです。
+ユーザーが以下の商品の購入を検討しています。
+
+- 商品名: ${name}
+- 価格: ${price}円
+- 月の自由予算: ${budget}円
+- 1回あたり想定コスト: 約${costPerUse}円
+- アルゴリズム総合判定: ${resultText} (スコア: ${score}/100)
+
+このユーザーに対し、買い物の背中を押すか、冷静な再考を促す200字程度の的確で客観的なアドバイスを作成してください。`;
+
+  try {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey
+      },
+      body: JSON.stringify({
+        contents: [{
+          parts: [{ text: prompt }]
+        }]
+      })
+    });
+
+    if (!res.ok) {
+      throw new Error(`API Error: ${res.status}`);
+    }
+
+    const data = await res.json();
+    const reply = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (reply) {
+      aiBox.innerText = reply.trim();
+    } else {
+      aiBox.innerText = "アドバイスの生成に失敗しました。";
+    }
+  } catch (err) {
+    console.error(err);
+    aiBox.innerText = `AIアドバイス取得エラー: APIキーを確認してください。(${baseReason})`;
+  }
+}
+
+// Init
+window.addEventListener('DOMContentLoaded', () => {
+  initDiag();
+  loadApiKey();
+  renderWaitList();
+  setInterval(renderWaitList, 60000);
+});
+</script>
+</body>
+</html>
